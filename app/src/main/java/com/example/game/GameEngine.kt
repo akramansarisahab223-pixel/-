@@ -3,9 +3,11 @@ package com.example.game
 import com.example.audio.SoundEngine
 import com.example.data.FlightRunPayload
 import com.example.data.GameMode
+import com.example.data.HeroWeapon
 import com.example.data.MissionCatalog
 import com.example.data.PilotProfile
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
@@ -34,6 +36,8 @@ class GameEngine(
     var playerTilt = 0f
     val playerRadius = 0.044f
 
+    var activeWeapon: HeroWeapon = profile.selectedWeapon
+
     var score = 0L
     var comboMultiplier = 1
     private var comboTimer = 0f
@@ -53,6 +57,7 @@ class GameEngine(
     var droneCallCharge = 1.0f
     var wingmanActiveRemaining = 0f
     var magnetActiveRemaining = 0f
+    var hyperBeamRemaining = 0f
     var invulnRemaining = 0f
 
     var isPaused = false
@@ -71,6 +76,7 @@ class GameEngine(
     var screenShake = 0f
     private var fireCooldown = 0f
     private var droneFireCooldown = 0f
+    private var hyperBeamTickCooldown = 0f
     private var waveTransitionTimer = 0f
     private var bossSpawned = false
     private var bossEnragedAnnounced = false
@@ -109,10 +115,17 @@ class GameEngine(
     val pickups = mutableListOf<PickupItem>()
     val particles = mutableListOf<ExplosionParticle>()
     val shockwaves = mutableListOf<ShockwaveRing>()
+    val lightningArcs = mutableListOf<LightningArc>()
     val callouts = mutableListOf<FloatingCallout>()
 
     init {
         spawnWave(1)
+    }
+
+    fun switchWeapon(weapon: HeroWeapon) {
+        activeWeapon = weapon
+        soundEngine.playPowerUp()
+        addCallout("${weapon.shortLabel} ARMED!", playerX, playerY - 0.07f, weapon.accentHex)
     }
 
     fun movePlayerBy(dxNorm: Float, dyNorm: Float) {
@@ -192,6 +205,7 @@ class GameEngine(
         if (shieldActiveRemaining > 0f) shieldActiveRemaining = (shieldActiveRemaining - dt).coerceAtLeast(0f)
         if (wingmanActiveRemaining > 0f) wingmanActiveRemaining = (wingmanActiveRemaining - dt).coerceAtLeast(0f)
         if (magnetActiveRemaining > 0f) magnetActiveRemaining = (magnetActiveRemaining - dt).coerceAtLeast(0f)
+        if (hyperBeamRemaining > 0f) hyperBeamRemaining = (hyperBeamRemaining - dt).coerceAtLeast(0f)
         if (waveBannerTimer > 0f) {
             waveBannerTimer -= dt
             if (waveBannerTimer <= 0f) waveBannerText = null
@@ -222,8 +236,22 @@ class GameEngine(
         fireCooldown -= dt
         if (fireCooldown <= 0f) {
             firePlayerWeapons()
-            val fireRate = (0.19f - (profile.weaponLevel - 1) * 0.007f).coerceAtLeast(0.11f)
+            val weaponRateScale = when (activeWeapon) {
+                HeroWeapon.TRI_RAIL_LANCE -> 1.25f
+                HeroWeapon.TESLA_CHAIN_ARC -> 1.05f
+                HeroWeapon.SOLAR_GATLING_BEAM -> 0.85f
+                HeroWeapon.PLASMA_BLASTER -> 1.0f
+            }
+            val fireRate = ((0.19f - (profile.weaponLevel - 1) * 0.007f) * weaponRateScale).coerceAtLeast(0.09f)
             fireCooldown = fireRate
+        }
+
+        if (hyperBeamRemaining > 0f) {
+            hyperBeamTickCooldown -= dt
+            if (hyperBeamTickCooldown <= 0f) {
+                applyHyperBeamTick()
+                hyperBeamTickCooldown = 0.11f
+            }
         }
 
         if (wingmanActiveRemaining > 0f) {
@@ -250,6 +278,28 @@ class GameEngine(
                     wave += 1
                     spawnWave(wave)
                 }
+            }
+        }
+    }
+
+    private fun applyHyperBeamTick() {
+        val beamDmg = 2 + (profile.weaponLevel.toInt() / 2)
+        val targets = enemies.filter { enemy ->
+            enemy.y < playerY && abs(enemy.x - playerX) <= enemy.type.radiusNorm + 0.055f
+        }
+        for (target in targets) {
+            damageEnemy(target, beamDmg, playerX, target.y, allowTeslaChain = false)
+        }
+        val rocks = asteroids.filter { rock ->
+            rock.isCrystalHazard && rock.y in 0.04f..playerY && abs(rock.x - playerX) <= rock.radiusNorm + 0.05f
+        }
+        for (rock in rocks) {
+            rock.hp -= beamDmg
+            if (rock.hp <= 0) {
+                spawnSparkBurst(rock.x, rock.y, 10, 0xFFFFC107)
+                pickups.add(PickupItem(nextId++, PickupType.COIN, rock.x, rock.y))
+                score += 150L
+                respawnAsteroid(rock)
             }
         }
     }
@@ -281,25 +331,144 @@ class GameEngine(
 
     private fun firePlayerWeapons() {
         val baseDmg = 1 + ((profile.weaponLevel.toInt() - 1) / 3)
-        soundEngine.playLaser()
-        when (weaponTier) {
-            1 -> {
-                playerBullets.add(PlayerBullet(nextId++, playerX, playerY - 0.05f, 0f, -1.35f, baseDmg))
+        when (activeWeapon) {
+            HeroWeapon.PLASMA_BLASTER -> {
+                soundEngine.playLaser()
+                when (weaponTier) {
+                    1 -> playerBullets.add(PlayerBullet(nextId++, playerX, playerY - 0.05f, 0f, -1.35f, baseDmg))
+                    2 -> {
+                        playerBullets.add(PlayerBullet(nextId++, playerX - 0.022f, playerY - 0.04f, 0f, -1.38f, baseDmg))
+                        playerBullets.add(PlayerBullet(nextId++, playerX + 0.022f, playerY - 0.04f, 0f, -1.38f, baseDmg))
+                    }
+                    3 -> {
+                        playerBullets.add(PlayerBullet(nextId++, playerX, playerY - 0.055f, 0f, -1.42f, baseDmg + 1))
+                        playerBullets.add(PlayerBullet(nextId++, playerX - 0.028f, playerY - 0.03f, -0.14f, -1.35f, baseDmg))
+                        playerBullets.add(PlayerBullet(nextId++, playerX + 0.028f, playerY - 0.03f, 0.14f, -1.35f, baseDmg))
+                    }
+                    else -> {
+                        playerBullets.add(PlayerBullet(nextId++, playerX - 0.014f, playerY - 0.055f, 0f, -1.46f, baseDmg + 1))
+                        playerBullets.add(PlayerBullet(nextId++, playerX + 0.014f, playerY - 0.055f, 0f, -1.46f, baseDmg + 1))
+                        playerBullets.add(PlayerBullet(nextId++, playerX - 0.035f, playerY - 0.025f, -0.22f, -1.35f, baseDmg))
+                        playerBullets.add(PlayerBullet(nextId++, playerX + 0.035f, playerY - 0.025f, 0.22f, -1.35f, baseDmg))
+                    }
+                }
             }
-            2 -> {
-                playerBullets.add(PlayerBullet(nextId++, playerX - 0.022f, playerY - 0.04f, 0f, -1.38f, baseDmg))
-                playerBullets.add(PlayerBullet(nextId++, playerX + 0.022f, playerY - 0.04f, 0f, -1.38f, baseDmg))
+
+            HeroWeapon.TRI_RAIL_LANCE -> {
+                soundEngine.playRailgun()
+                val pierce = 1 + (weaponTier / 2)
+                val railDmg = baseDmg + 1
+                playerBullets.add(
+                    PlayerBullet(
+                        id = nextId++,
+                        x = playerX,
+                        y = playerY - 0.06f,
+                        vx = 0f,
+                        vy = -1.78f,
+                        damage = railDmg + 1,
+                        weaponStyle = HeroWeapon.TRI_RAIL_LANCE,
+                        pierceLeft = pierce
+                    )
+                )
+                if (weaponTier >= 2) {
+                    playerBullets.add(
+                        PlayerBullet(
+                            id = nextId++,
+                            x = playerX - 0.03f,
+                            y = playerY - 0.03f,
+                            vx = -0.05f,
+                            vy = -1.72f,
+                            damage = railDmg,
+                            weaponStyle = HeroWeapon.TRI_RAIL_LANCE,
+                            pierceLeft = 1
+                        )
+                    )
+                    playerBullets.add(
+                        PlayerBullet(
+                            id = nextId++,
+                            x = playerX + 0.03f,
+                            y = playerY - 0.03f,
+                            vx = 0.05f,
+                            vy = -1.72f,
+                            damage = railDmg,
+                            weaponStyle = HeroWeapon.TRI_RAIL_LANCE,
+                            pierceLeft = 1
+                        )
+                    )
+                }
             }
-            3 -> {
-                playerBullets.add(PlayerBullet(nextId++, playerX, playerY - 0.055f, 0f, -1.42f, baseDmg + 1))
-                playerBullets.add(PlayerBullet(nextId++, playerX - 0.028f, playerY - 0.03f, -0.14f, -1.35f, baseDmg))
-                playerBullets.add(PlayerBullet(nextId++, playerX + 0.028f, playerY - 0.03f, 0.14f, -1.35f, baseDmg))
+
+            HeroWeapon.TESLA_CHAIN_ARC -> {
+                soundEngine.playTeslaZap()
+                val streams = (weaponTier + 1).coerceIn(2, 4)
+                for (i in 0 until streams) {
+                    val spread = (i - (streams - 1) / 2f) * 0.035f
+                    playerBullets.add(
+                        PlayerBullet(
+                            id = nextId++,
+                            x = playerX + spread * 0.6f,
+                            y = playerY - 0.045f,
+                            vx = spread * 1.8f,
+                            vy = -1.38f,
+                            damage = baseDmg,
+                            weaponStyle = HeroWeapon.TESLA_CHAIN_ARC
+                        )
+                    )
+                }
             }
-            else -> {
-                playerBullets.add(PlayerBullet(nextId++, playerX - 0.014f, playerY - 0.055f, 0f, -1.46f, baseDmg + 1))
-                playerBullets.add(PlayerBullet(nextId++, playerX + 0.014f, playerY - 0.055f, 0f, -1.46f, baseDmg + 1))
-                playerBullets.add(PlayerBullet(nextId++, playerX - 0.035f, playerY - 0.025f, -0.22f, -1.35f, baseDmg))
-                playerBullets.add(PlayerBullet(nextId++, playerX + 0.035f, playerY - 0.025f, 0.22f, -1.35f, baseDmg))
+
+            HeroWeapon.SOLAR_GATLING_BEAM -> {
+                soundEngine.playLaser()
+                playerBullets.add(
+                    PlayerBullet(
+                        id = nextId++,
+                        x = playerX - 0.015f,
+                        y = playerY - 0.05f,
+                        vx = 0f,
+                        vy = -1.48f,
+                        damage = baseDmg,
+                        weaponStyle = HeroWeapon.SOLAR_GATLING_BEAM,
+                        helixPhase = 0f,
+                        helixAmp = 0.28f
+                    )
+                )
+                playerBullets.add(
+                    PlayerBullet(
+                        id = nextId++,
+                        x = playerX + 0.015f,
+                        y = playerY - 0.05f,
+                        vx = 0f,
+                        vy = -1.48f,
+                        damage = baseDmg,
+                        weaponStyle = HeroWeapon.SOLAR_GATLING_BEAM,
+                        helixPhase = PI.toFloat(),
+                        helixAmp = 0.28f
+                    )
+                )
+                if (weaponTier >= 2) {
+                    playerBullets.add(
+                        PlayerBullet(
+                            id = nextId++,
+                            x = playerX - 0.035f,
+                            y = playerY - 0.02f,
+                            vx = -0.26f,
+                            vy = -1.32f,
+                            damage = baseDmg,
+                            weaponStyle = HeroWeapon.SOLAR_GATLING_BEAM
+                        )
+                    )
+                    playerBullets.add(
+                        PlayerBullet(
+                            id = nextId++,
+                            x = playerX + 0.035f,
+                            y = playerY - 0.02f,
+                            vx = 0.26f,
+                            vy = -1.32f,
+                            damage = baseDmg,
+                            weaponStyle = HeroWeapon.SOLAR_GATLING_BEAM
+                        )
+                    )
+                }
             }
         }
     }
@@ -327,6 +496,10 @@ class GameEngine(
                     b.vy += (dy / dist) * 2.8f * dt
                 }
             }
+            if (b.helixAmp > 0f) {
+                b.helixPhase += dt * 20f
+                b.x += cos(b.helixPhase) * b.helixAmp * dt
+            }
             b.x += b.vx * dt
             b.y += b.vy * dt
             if (b.y < -0.06f || b.x < -0.06f || b.x > 1.06f) {
@@ -336,18 +509,30 @@ class GameEngine(
 
             var hitEnemy: EnemyShip? = null
             for (e in enemies) {
-                if (hypot(e.x - b.x, e.y - b.y) <= e.type.radiusNorm + (if (b.isMissile) 0.025f else 0.014f)) {
+                if (!b.hitEnemyIds.contains(e.id) &&
+                    hypot(e.x - b.x, e.y - b.y) <= e.type.radiusNorm + (if (b.isMissile) 0.025f else 0.016f)
+                ) {
                     hitEnemy = e
                     break
                 }
             }
             if (hitEnemy != null) {
-                iterator.remove()
-                damageEnemy(hitEnemy, b.damage, b.x, b.y)
+                b.hitEnemyIds.add(hitEnemy.id)
+                if (b.pierceLeft > 0) {
+                    b.pierceLeft -= 1
+                } else {
+                    iterator.remove()
+                }
+                damageEnemy(
+                    enemy = hitEnemy,
+                    dmg = b.damage,
+                    hitX = b.x,
+                    hitY = b.y,
+                    allowTeslaChain = (b.weaponStyle == HeroWeapon.TESLA_CHAIN_ARC)
+                )
                 continue
             }
 
-            // Check destructible Crystal Asteroids
             var hitRock: AsteroidProp? = null
             for (a in asteroids) {
                 if (a.isCrystalHazard && a.y > 0.04f && hypot(a.x - b.x, a.y - b.y) <= a.radiusNorm + 0.014f) {
@@ -356,7 +541,11 @@ class GameEngine(
                 }
             }
             if (hitRock != null) {
-                iterator.remove()
+                if (b.pierceLeft > 0) {
+                    b.pierceLeft -= 1
+                } else {
+                    iterator.remove()
+                }
                 hitRock.hp -= b.damage
                 spawnSparkBurst(b.x, b.y, 4, 0xFF00E5FF)
                 if (hitRock.hp <= 0) {
@@ -373,10 +562,38 @@ class GameEngine(
         }
     }
 
-    private fun damageEnemy(enemy: EnemyShip, dmg: Int, hitX: Float, hitY: Float) {
+    private fun damageEnemy(
+        enemy: EnemyShip,
+        dmg: Int,
+        hitX: Float,
+        hitY: Float,
+        allowTeslaChain: Boolean = false
+    ) {
+        if (!enemies.contains(enemy)) return
         enemy.hp -= dmg
         enemy.hitFlashTimer = 0.07f
-        spawnSparkBurst(hitX, hitY, 4, profile.selectedSkin.trimHex)
+        spawnSparkBurst(hitX, hitY, 4, activeWeapon.accentHex)
+
+        if (allowTeslaChain) {
+            val chainTargets = enemies
+                .filter { it.id != enemy.id && hypot(it.x - enemy.x, it.y - enemy.y) <= 0.28f }
+                .sortedBy { hypot(it.x - enemy.x, it.y - enemy.y) }
+                .take(2)
+            for (chainTarget in chainTargets) {
+                lightningArcs.add(
+                    LightningArc(
+                        x1 = enemy.x,
+                        y1 = enemy.y,
+                        x2 = chainTarget.x,
+                        y2 = chainTarget.y,
+                        life = 0.16f,
+                        maxLife = 0.16f,
+                        colorHex = 0xFFE040FB
+                    )
+                )
+                damageEnemy(chainTarget, 1, chainTarget.x, chainTarget.y, allowTeslaChain = false)
+            }
+        }
 
         if (enemy.type == EnemyType.MOTHERSHIP_BOSS && !bossEnragedAnnounced && enemy.hp in 1 until (enemy.maxHp / 2)) {
             bossEnragedAnnounced = true
@@ -385,7 +602,7 @@ class GameEngine(
             addShockwave(enemy.x, enemy.y, 0.35f, 0xFFFF2A55)
         }
 
-        if (enemy.hp <= 0) {
+        if (enemy.hp <= 0 && enemies.contains(enemy)) {
             enemies.remove(enemy)
             kills += 1
             comboTimer = comboMaxDuration
@@ -430,11 +647,12 @@ class GameEngine(
             } else {
                 val roll = Random.nextFloat()
                 when {
-                    roll < 0.30f -> pickups.add(PickupItem(nextId++, PickupType.COIN, enemy.x, enemy.y))
-                    roll < 0.37f -> pickups.add(PickupItem(nextId++, PickupType.WEAPON_BOOST, enemy.x, enemy.y))
-                    roll < 0.43f -> pickups.add(PickupItem(nextId++, PickupType.MAGNET_PULSE, enemy.x, enemy.y))
-                    roll < 0.48f -> pickups.add(PickupItem(nextId++, PickupType.WINGMAN_DRONE, enemy.x, enemy.y))
-                    roll < 0.53f && hp < maxHp -> pickups.add(PickupItem(nextId++, PickupType.REPAIR_HULL, enemy.x, enemy.y))
+                    roll < 0.28f -> pickups.add(PickupItem(nextId++, PickupType.COIN, enemy.x, enemy.y))
+                    roll < 0.35f -> pickups.add(PickupItem(nextId++, PickupType.WEAPON_BOOST, enemy.x, enemy.y))
+                    roll < 0.41f -> pickups.add(PickupItem(nextId++, PickupType.MAGNET_PULSE, enemy.x, enemy.y))
+                    roll < 0.46f -> pickups.add(PickupItem(nextId++, PickupType.WINGMAN_DRONE, enemy.x, enemy.y))
+                    roll < 0.52f -> pickups.add(PickupItem(nextId++, PickupType.HYPER_BEAM_CORE, enemy.x, enemy.y))
+                    roll < 0.57f && hp < maxHp -> pickups.add(PickupItem(nextId++, PickupType.REPAIR_HULL, enemy.x, enemy.y))
                 }
             }
         } else {
@@ -694,6 +912,12 @@ class GameEngine(
                         addShockwave(playerX, playerY, 0.22f, 0xFF00E676)
                         addCallout("WINGMAN DRONES!", p.x, p.y, 0xFF00E676)
                     }
+                    PickupType.HYPER_BEAM_CORE -> {
+                        hyperBeamRemaining = 6.5f + (profile.weaponLevel - 1) * 0.35f
+                        soundEngine.playOverdriveMissile()
+                        addShockwave(playerX, playerY, 0.32f, 0xFFFFAB00)
+                        addCallout("HYPER MEGA-BEAM!", p.x, p.y, 0xFFFFAB00)
+                    }
                 }
             }
         }
@@ -714,6 +938,13 @@ class GameEngine(
             val s = sIter.next()
             s.life -= dt
             if (s.life <= 0f) sIter.remove()
+        }
+
+        val lIter = lightningArcs.iterator()
+        while (lIter.hasNext()) {
+            val arc = lIter.next()
+            arc.life -= dt
+            if (arc.life <= 0f) lIter.remove()
         }
 
         val cIter = callouts.iterator()
@@ -943,6 +1174,8 @@ class GameEngine(
             droneCallCharge = droneCallCharge,
             wingmanActiveRemaining = wingmanActiveRemaining,
             magnetActiveRemaining = magnetActiveRemaining,
+            hyperBeamRemaining = hyperBeamRemaining,
+            activeWeapon = activeWeapon,
             weaponTier = weaponTier,
             bossName = if (boss != null) activeBossTitle else null,
             bossHpFraction = boss?.let { it.hp.toFloat() / it.maxHp.toFloat() },

@@ -7,6 +7,7 @@ import com.example.data.FlightRun
 import com.example.data.FlightRunPayload
 import com.example.data.GameMode
 import com.example.data.GameRepository
+import com.example.data.HeroWeapon
 import com.example.data.PilotProfile
 import com.example.data.ShipSkin
 import com.example.data.SpinReward
@@ -123,6 +124,23 @@ class SkyRescueViewModel(
                 .onSuccess { _statusBanner.value = it }
                 .onFailure { _statusBanner.value = it.localizedMessage }
         }
+    }
+
+    fun selectOrUnlockWeapon(profile: PilotProfile, weapon: HeroWeapon) {
+        viewModelScope.launch {
+            repository.selectOrUnlockWeapon(profile, weapon)
+                .onSuccess { _statusBanner.value = it }
+                .onFailure { _statusBanner.value = it.localizedMessage }
+        }
+    }
+
+    fun cycleUnlockedWeapon(profile: PilotProfile): HeroWeapon {
+        val unlocked = HeroWeapon.entries.filter { profile.unlockedWeapons.contains(it.name) }
+            .ifEmpty { listOf(HeroWeapon.PLASMA_BLASTER) }
+        val idx = unlocked.indexOf(profile.selectedWeapon)
+        val next = unlocked[(idx + 1) % unlocked.size]
+        selectOrUnlockWeapon(profile, next)
+        return next
     }
 
     fun buySupplyCrate(profile: PilotProfile, diamondCost: Long, coinsGranted: Long) {

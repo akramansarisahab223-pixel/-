@@ -145,7 +145,8 @@ private fun SkyRescueApp() {
                 onNavigate = viewModel::navigateTo,
                 onClaimDailyReward = { viewModel.claimDailyReward(profile) },
                 onSpinQuantumWheel = { viewModel.spinQuantumWheel(profile) },
-                onClearSpinReward = viewModel::clearSpinReward
+                onClearSpinReward = viewModel::clearSpinReward,
+                onCycleWeapon = { viewModel.cycleUnlockedWeapon(profile) }
             )
 
             AppScreen.MISSIONS -> MissionSelectScreen(
@@ -160,6 +161,7 @@ private fun SkyRescueApp() {
                 profile = profile,
                 onUpgrade = { type -> viewModel.upgradeSystem(profile, type) },
                 onSelectSkin = { skin -> viewModel.selectOrUnlockSkin(profile, skin) },
+                onSelectWeapon = { weapon -> viewModel.selectOrUnlockWeapon(profile, weapon) },
                 onBack = { viewModel.navigateTo(AppScreen.MENU) }
             )
 
@@ -201,6 +203,7 @@ private fun SkyRescueApp() {
                 missionId = selectedMissionId,
                 profile = profile,
                 soundEngine = soundEngine,
+                onCycleWeapon = { viewModel.cycleUnlockedWeapon(profile) },
                 onRunCompleted = { payload ->
                     viewModel.recordFlightRun(profile, payload)
                 },

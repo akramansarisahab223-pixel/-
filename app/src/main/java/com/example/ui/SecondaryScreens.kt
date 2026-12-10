@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -69,6 +70,7 @@ import com.example.R
 import com.example.data.AchievementCatalog
 import com.example.data.DifficultyMode
 import com.example.data.FlightRun
+import com.example.data.HeroWeapon
 import com.example.data.MissionCatalog
 import com.example.data.PilotProfile
 import com.example.data.ShipSkin
@@ -246,11 +248,12 @@ fun UpgradeHangarScreen(
     profile: PilotProfile,
     onUpgrade: (UpgradeType) -> Unit,
     onSelectSkin: (ShipSkin) -> Unit,
+    onSelectWeapon: (HeroWeapon) -> Unit,
     onBack: () -> Unit
 ) {
     ScreenShell(
         title = "UPGRADE HANGAR",
-        subtitle = "Enhance Starfighter Systems & Hull Paint",
+        subtitle = "Hero Advanced Weapons, Systems & Hull Paint",
         onBack = onBack,
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -303,14 +306,104 @@ fun UpgradeHangarScreen(
                             .padding(12.dp),
                         contentAlignment = Alignment.BottomStart
                     ) {
-                        Text(
-                            text = "EQUIPPED: ${profile.selectedSkin.title}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color(profile.selectedSkin.trimHex)
-                        )
+                        Column {
+                            Text(
+                                text = "EQUIPPED: ${profile.selectedSkin.title}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(profile.selectedSkin.trimHex)
+                            )
+                            Text(
+                                text = "ARMED WEAPON: ${profile.selectedWeapon.title}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(profile.selectedWeapon.accentHex)
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("HERO ADVANCED WEAPONS", style = MaterialTheme.typography.titleLarge, color = NovaGold)
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeroWeapon.entries.forEach { weapon ->
+                        val isEquipped = profile.selectedWeapon == weapon
+                        val isUnlocked = profile.unlockedWeapons.contains(weapon.name)
+                        val accent = Color(weapon.accentHex)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isEquipped) HangarPanelElevated else HangarPanel)
+                                .border(
+                                    width = if (isEquipped) 2.dp else 1.dp,
+                                    color = if (isEquipped) accent else accent.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .clickable { onSelectWeapon(weapon) }
+                                .padding(12.dp)
+                                .testTag("weapon_${weapon.name.lowercase()}"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(accent.copy(alpha = 0.2f))
+                                    .border(1.dp, accent, RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isUnlocked) Icons.Default.Bolt else Icons.Default.Lock,
+                                    contentDescription = weapon.title,
+                                    tint = accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(weapon.title, style = MaterialTheme.typography.titleMedium, color = accent, fontWeight = FontWeight.Bold)
+                                Text(weapon.subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        when {
+                                            isEquipped -> EmeraldRescue.copy(alpha = 0.2f)
+                                            isUnlocked -> accent.copy(alpha = 0.16f)
+                                            else -> NovaGold.copy(alpha = 0.16f)
+                                        }
+                                    )
+                                    .border(
+                                        1.dp,
+                                        when {
+                                            isEquipped -> EmeraldRescue
+                                            isUnlocked -> accent
+                                            else -> NovaGold
+                                        },
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        isEquipped -> "ARMED"
+                                        isUnlocked -> "EQUIP"
+                                        else -> "%,d C".format(weapon.unlockCostCoins)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = when {
+                                        isEquipped -> EmeraldRescue
+                                        isUnlocked -> accent
+                                        else -> NovaGold
+                                    },
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
                 Text("STARFIGHTER HULL SKINS", style = MaterialTheme.typography.titleLarge, color = CyanLaser)
                 Spacer(Modifier.height(6.dp))
                 val skinRows = ShipSkin.entries.chunked(2)

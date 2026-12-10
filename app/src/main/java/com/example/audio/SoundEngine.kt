@@ -29,6 +29,8 @@ class SoundEngine {
     private val shieldSamples: ShortArray by lazy { synthesizeShieldPulse() }
     private val missileSamples: ShortArray by lazy { synthesizeMissileLaunch() }
     private val powerUpSamples: ShortArray by lazy { synthesizePowerUp() }
+    private val railgunSamples: ShortArray by lazy { synthesizeRailgun() }
+    private val teslaSamples: ShortArray by lazy { synthesizeTeslaZap() }
 
     private var lastLaserTimeMs = 0L
 
@@ -71,6 +73,20 @@ class SoundEngine {
     fun playPowerUp() {
         if (!isEnabled || released) return
         playBuffer(powerUpSamples, 0.45f)
+    }
+
+    fun playRailgun() {
+        val now = System.currentTimeMillis()
+        if (!isEnabled || released || now - lastLaserTimeMs < 85L) return
+        lastLaserTimeMs = now
+        playBuffer(railgunSamples, 0.34f)
+    }
+
+    fun playTeslaZap() {
+        val now = System.currentTimeMillis()
+        if (!isEnabled || released || now - lastLaserTimeMs < 75L) return
+        lastLaserTimeMs = now
+        playBuffer(teslaSamples, 0.32f)
     }
 
     private fun playBuffer(samples: ShortArray, gain: Float) {
@@ -230,6 +246,37 @@ class SoundEngine {
             phase += 2.0 * PI * freq / sampleRate
             val env = exp(-2.5 * t) * (1.0 - exp(-50.0 * t))
             out[i] = (sin(phase) * env * Short.MAX_VALUE * 0.6).toInt().coerceIn(-32767, 32767).toShort()
+        }
+        return out
+    }
+
+    private fun synthesizeRailgun(): ShortArray {
+        val count = (sampleRate * 0.13f).toInt()
+        val out = ShortArray(count)
+        var phase = 0.0
+        for (i in 0 until count) {
+            val t = i.toDouble() / count
+            val freq = 1850.0 * exp(-5.0 * t) + 190.0
+            phase += 2.0 * PI * freq / sampleRate
+            val punch = sin(phase) * 0.65 + (Random.nextDouble() * 2.0 - 1.0) * 0.30
+            val env = exp(-4.2 * t) * (1.0 - exp(-110.0 * t))
+            out[i] = (punch * env * Short.MAX_VALUE * 0.78).toInt().coerceIn(-32767, 32767).toShort()
+        }
+        return out
+    }
+
+    private fun synthesizeTeslaZap(): ShortArray {
+        val count = (sampleRate * 0.10f).toInt()
+        val out = ShortArray(count)
+        var phase = 0.0
+        for (i in 0 until count) {
+            val t = i.toDouble() / count
+            val freq = 960.0 + 480.0 * sin(40.0 * t)
+            phase += 2.0 * PI * freq / sampleRate
+            val crackle = if (sin(phase) >= 0.0) 0.7 else -0.7
+            val env = exp(-5.0 * t)
+            out[i] = ((crackle * 0.6 + (Random.nextDouble() - 0.5) * 0.4) * env * Short.MAX_VALUE * 0.65)
+                .toInt().coerceIn(-32767, 32767).toShort()
         }
         return out
     }

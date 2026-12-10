@@ -39,6 +39,8 @@ data class PilotProfileEntity(
     val difficultyName: String = DifficultyMode.VETERAN.name,
     val selectedSkinName: String = ShipSkin.COBALT_VIPER.name,
     val unlockedSkinsCsv: String = ShipSkin.COBALT_VIPER.name,
+    val selectedWeaponName: String = HeroWeapon.TRI_RAIL_LANCE.name,
+    val unlockedWeaponsCsv: String = "${HeroWeapon.PLASMA_BLASTER.name},${HeroWeapon.TRI_RAIL_LANCE.name}",
     val unlockedAchievementsCsv: String = ""
 )
 
@@ -79,7 +81,7 @@ interface GameDao {
 
 @Database(
     entities = [PilotProfileEntity::class, FlightRunEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class GameDatabase : RoomDatabase() {
@@ -96,6 +98,13 @@ abstract class GameDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pilot_profile ADD COLUMN selectedWeaponName TEXT NOT NULL DEFAULT 'TRI_RAIL_LANCE'")
+                db.execSQL("ALTER TABLE pilot_profile ADD COLUMN unlockedWeaponsCsv TEXT NOT NULL DEFAULT 'PLASMA_BLASTER,TRI_RAIL_LANCE'")
+            }
+        }
+
         fun getInstance(context: Context): GameDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -103,7 +112,7 @@ abstract class GameDatabase : RoomDatabase() {
                     GameDatabase::class.java,
                     "sky_rescue_db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }

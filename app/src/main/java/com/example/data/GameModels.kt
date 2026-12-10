@@ -31,6 +31,48 @@ enum class ShipSkin(
     }
 }
 
+enum class HeroWeapon(
+    val title: String,
+    val shortLabel: String,
+    val subtitle: String,
+    val accentHex: Long,
+    val unlockCostCoins: Long
+) {
+    PLASMA_BLASTER(
+        title = "PLASMA BLASTER",
+        shortLabel = "PLASMA",
+        subtitle = "High-rate twin-to-quad rapid plasma cannons",
+        accentHex = 0xFF00E5FF,
+        unlockCostCoins = 0L
+    ),
+    TRI_RAIL_LANCE(
+        title = "HYPER RAIL LANCE",
+        shortLabel = "RAIL LANCE",
+        subtitle = "Armor-piercing lances that slice straight through enemies",
+        accentHex = 0xFFFFC107,
+        unlockCostCoins = 0L
+    ),
+    TESLA_CHAIN_ARC(
+        title = "TESLA ARC CANNON",
+        shortLabel = "TESLA ARC",
+        subtitle = "Electric bolts that chain lightning to 2 nearby enemies",
+        accentHex = 0xFFE040FB,
+        unlockCostCoins = 800L
+    ),
+    SOLAR_GATLING_BEAM(
+        title = "SOLAR HELIX GATLING",
+        shortLabel = "SOLAR HELIX",
+        subtitle = "Twin wave-helix cannons + angled solar scatter barrage",
+        accentHex = 0xFFFF5722,
+        unlockCostCoins = 1400L
+    );
+
+    companion object {
+        fun fromName(name: String): HeroWeapon =
+            entries.firstOrNull { it.name == name } ?: PLASMA_BLASTER
+    }
+}
+
 data class PilotProfile(
     val callsign: String = "MAX PLAYER",
     val level: Long = 1L,
@@ -54,6 +96,8 @@ data class PilotProfile(
     val difficulty: DifficultyMode = DifficultyMode.VETERAN,
     val selectedSkin: ShipSkin = ShipSkin.COBALT_VIPER,
     val unlockedSkins: List<String> = listOf(ShipSkin.COBALT_VIPER.name),
+    val selectedWeapon: HeroWeapon = HeroWeapon.TRI_RAIL_LANCE,
+    val unlockedWeapons: List<String> = listOf(HeroWeapon.PLASMA_BLASTER.name, HeroWeapon.TRI_RAIL_LANCE.name),
     val unlockedAchievements: List<String> = emptyList()
 ) {
     val nextLevelXp: Long
@@ -289,6 +333,7 @@ object AchievementCatalog {
         AchievementDef("high_scorer", "ACE COMMANDER", "Reach 15,000+ score in a single flight", 40),
         AchievementDef("upgrade_tech", "HANGAR ENGINEER", "Upgrade any ship system to Level 3+", 25),
         AchievementDef("skin_collector", "SQUADRON STYLIST", "Unlock a custom Starfighter Hull Skin", 30),
+        AchievementDef("arsenal_master", "HEAVY ORDNANCE", "Unlock an Elite Advanced Weapon", 35),
         AchievementDef("boss_rusher", "TITAN CHALLENGER", "Conquer Boss Rush Mode", 75),
         AchievementDef("mothership_slayer", "LAST FLIGHT SAVIOR", "Conquer Level 6: Mothership", 100),
         AchievementDef("omega_conqueror", "OMEGA GALAXY DEFENDER", "Conquer Level 10: Omega Invasion", 150)

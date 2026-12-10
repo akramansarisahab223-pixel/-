@@ -1,6 +1,7 @@
 package com.example.game
 
 import com.example.data.GameMode
+import com.example.data.HeroWeapon
 
 enum class EnemyType(
     val title: String,
@@ -91,7 +92,8 @@ enum class PickupType {
     WEAPON_BOOST,
     REPAIR_HULL,
     MAGNET_PULSE,
-    WINGMAN_DRONE
+    WINGMAN_DRONE,
+    HYPER_BEAM_CORE
 }
 
 data class StarParticle(
@@ -123,7 +125,22 @@ data class PlayerBullet(
     var vy: Float,
     val damage: Int,
     val isMissile: Boolean = false,
-    val isDroneBolt: Boolean = false
+    val isDroneBolt: Boolean = false,
+    val weaponStyle: HeroWeapon = HeroWeapon.PLASMA_BLASTER,
+    var pierceLeft: Int = 0,
+    val hitEnemyIds: MutableSet<Long> = mutableSetOf(),
+    var helixPhase: Float = 0f,
+    val helixAmp: Float = 0f
+)
+
+data class LightningArc(
+    val x1: Float,
+    val y1: Float,
+    val x2: Float,
+    val y2: Float,
+    var life: Float,
+    val maxLife: Float,
+    val colorHex: Long = 0xFFE040FB
 )
 
 data class EnemyBullet(
@@ -209,6 +226,8 @@ data class GameHudSnapshot(
     val droneCallCharge: Float,
     val wingmanActiveRemaining: Float,
     val magnetActiveRemaining: Float,
+    val hyperBeamRemaining: Float,
+    val activeWeapon: HeroWeapon,
     val weaponTier: Int,
     val bossName: String?,
     val bossHpFraction: Float?,

@@ -487,6 +487,12 @@ object GameSprites {
                 drawPath(tri, color = Color(0xFF00E676))
                 drawPath(tri, color = Color.White, style = Stroke(width = 2.2f))
             }
+            PickupType.HYPER_BEAM_CORE -> {
+                drawCircle(color = Color(0x66FF9100), radius = r * 1.85f, center = Offset(cx, cy))
+                drawCircle(color = Color(0xFFFF5722), radius = r * 1.05f, center = Offset(cx, cy))
+                drawCircle(color = Color(0xFFFFEA00), radius = r * 0.58f, center = Offset(cx, cy))
+                drawCircle(color = Color.White, radius = r * 0.25f, center = Offset(cx, cy))
+            }
         }
     }
 }

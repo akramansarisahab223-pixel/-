@@ -83,6 +83,33 @@ class GameRepository(private val dao: GameDao) {
         return Result.success("Unlocked & equipped ${skin.title}!")
     }
 
+    suspend fun selectOrUnlockWeapon(current: PilotProfile, weapon: HeroWeapon): Result<String> {
+        if (current.unlockedWeapons.contains(weapon.name)) {
+            dao.upsertProfile(current.copy(selectedWeapon = weapon).toEntity())
+            return Result.success("Armed ${weapon.title}!")
+        }
+        if (current.coins < weapon.unlockCostCoins) {
+            return Result.failure(IllegalStateException("Need %,d Coins to unlock ${weapon.title}.".format(weapon.unlockCostCoins)))
+        }
+        val newWeapons = (current.unlockedWeapons + weapon.name).distinct()
+        val achievements = current.unlockedAchievements.toMutableList()
+        var bonusDiamonds = 0L
+        if (!achievements.contains("arsenal_master")) {
+            achievements.add("arsenal_master")
+            bonusDiamonds += 35L
+        }
+        dao.upsertProfile(
+            current.copy(
+                coins = max(0L, current.coins - weapon.unlockCostCoins),
+                diamonds = current.diamonds + bonusDiamonds,
+                selectedWeapon = weapon,
+                unlockedWeapons = newWeapons,
+                unlockedAchievements = achievements
+            ).toEntity()
+        )
+        return Result.success("Unlocked & armed ${weapon.title}!")
+    }
+
     suspend fun buySupplyCrate(
         current: PilotProfile,
         diamondCost: Long,
@@ -259,6 +286,10 @@ class GameRepository(private val dao: GameDao) {
         difficulty = DifficultyMode.entries.firstOrNull { it.name == difficultyName } ?: DifficultyMode.VETERAN,
         selectedSkin = ShipSkin.fromName(selectedSkinName),
         unlockedSkins = unlockedSkinsCsv.split(',').filter { it.isNotBlank() }.ifEmpty { listOf(ShipSkin.COBALT_VIPER.name) },
+        selectedWeapon = HeroWeapon.fromName(selectedWeaponName),
+        unlockedWeapons = unlockedWeaponsCsv.split(',').filter { it.isNotBlank() }.ifEmpty {
+            listOf(HeroWeapon.PLASMA_BLASTER.name, HeroWeapon.TRI_RAIL_LANCE.name)
+        },
         unlockedAchievements = unlockedAchievementsCsv.split(',').filter { it.isNotBlank() }
     )
 
@@ -286,6 +317,8 @@ class GameRepository(private val dao: GameDao) {
         difficultyName = difficulty.name,
         selectedSkinName = selectedSkin.name,
         unlockedSkinsCsv = unlockedSkins.joinToString(","),
+        selectedWeaponName = selectedWeapon.name,
+        unlockedWeaponsCsv = unlockedWeapons.joinToString(","),
         unlockedAchievementsCsv = unlockedAchievements.joinToString(",")
     )
 

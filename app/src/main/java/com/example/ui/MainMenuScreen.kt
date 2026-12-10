@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.ConnectingAirports
@@ -110,7 +111,8 @@ fun MainMenuScreen(
     onNavigate: (AppScreen) -> Unit,
     onClaimDailyReward: () -> Unit,
     onSpinQuantumWheel: () -> Unit,
-    onClearSpinReward: () -> Unit
+    onClearSpinReward: () -> Unit,
+    onCycleWeapon: () -> Unit
 ) {
     var showDailyDialog by remember { mutableStateOf(false) }
     var showSpinDialog by remember { mutableStateOf(false) }
@@ -276,7 +278,8 @@ fun MainMenuScreen(
                     canPrev = selectedMissionId > 1,
                     canNext = selectedMissionId < 10,
                     onPrevMission = { onSelectMission(selectedMissionId - 1) },
-                    onNextMission = { onSelectMission(selectedMissionId + 1) }
+                    onNextMission = { onSelectMission(selectedMissionId + 1) },
+                    onCycleWeapon = onCycleWeapon
                 )
             }
         }
@@ -890,8 +893,10 @@ private fun BottomTacticalHud(
     canPrev: Boolean,
     canNext: Boolean,
     onPrevMission: () -> Unit,
-    onNextMission: () -> Unit
+    onNextMission: () -> Unit,
+    onCycleWeapon: () -> Unit
 ) {
+    val weaponAccent = Color(profile.selectedWeapon.accentHex)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -909,6 +914,35 @@ private fun BottomTacticalHud(
             SystemReadout(Icons.Default.LocalFireDepartment, "FUEL", "${profile.fuelPercent}%", NovaGold)
             SystemReadout(Icons.Default.RocketLaunch, "WEAPON", "${profile.weaponPercent}%", ShieldBlue)
             SystemReadout(Icons.Default.ConnectingAirports, "DRONE", "${profile.dronePercent}%", EmeraldRescue)
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xAA081529))
+                .border(1.dp, weaponAccent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                .clickable(onClick = onCycleWeapon)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .testTag("menu_weapon_cycle_button"),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Bolt, contentDescription = null, tint = weaponAccent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "ARMED: ${profile.selectedWeapon.title}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = weaponAccent,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                text = "SWITCH ↻",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextPrimary
+            )
         }
 
         Row(

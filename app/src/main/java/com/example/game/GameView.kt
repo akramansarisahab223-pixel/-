@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ConnectingAirports
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Pause
@@ -58,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import com.example.audio.SoundEngine
 import com.example.data.FlightRunPayload
 import com.example.data.GameMode
+import com.example.data.HeroWeapon
 import com.example.data.MissionCatalog
 import com.example.data.PilotProfile
 import com.example.game.GameSprites.drawAsteroid
@@ -87,6 +90,7 @@ import com.example.ui.theme.SpaceVoid
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.random.Random
 
 @Composable
@@ -95,6 +99,7 @@ fun GameView(
     missionId: Int,
     profile: PilotProfile,
     soundEngine: SoundEngine,
+    onCycleWeapon: () -> HeroWeapon,
     onRunCompleted: (FlightRunPayload) -> Unit,
     onExitToMenu: () -> Unit
 ) {
@@ -223,7 +228,33 @@ fun GameView(
                 )
             }
 
-            val laserColor = Color(profile.selectedSkin.trimHex)
+            val px = engine.playerX * w + shakeX
+            val py = engine.playerY * h + shakeY
+            val pr = engine.playerRadius * minDim
+
+            // Hyper Mega-Beam continuous vertical laser
+            if (engine.hyperBeamRemaining > 0f) {
+                val beamW = pr * (1.25f + 0.22f * sin(engine.animTime * 28f))
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color(0x99FF9100),
+                            Color(0xEEFFEA00),
+                            Color.White,
+                            Color(0xEEFFEA00),
+                            Color(0x99FF9100),
+                            Color.Transparent
+                        ),
+                        startX = px - beamW,
+                        endX = px + beamW
+                    ),
+                    topLeft = Offset(px - beamW, 0f),
+                    size = androidx.compose.ui.geometry.Size(beamW * 2f, py - pr * 0.9f)
+                )
+            }
+
+            val skinTrim = Color(profile.selectedSkin.trimHex)
             for (b in engine.playerBullets) {
                 val bx = b.x * w + shakeX
                 val by = b.y * h + shakeY
@@ -248,9 +279,37 @@ fun GameView(
                             strokeWidth = 4.5f
                         )
                     }
+                    b.weaponStyle == HeroWeapon.TRI_RAIL_LANCE -> {
+                        drawLine(
+                            color = Color(0xFFFFC107),
+                            start = Offset(bx, by - 34f),
+                            end = Offset(bx, by + 22f),
+                            strokeWidth = 8.5f
+                        )
+                        drawLine(
+                            color = Color.White,
+                            start = Offset(bx, by - 30f),
+                            end = Offset(bx, by + 18f),
+                            strokeWidth = 3.2f
+                        )
+                    }
+                    b.weaponStyle == HeroWeapon.TESLA_CHAIN_ARC -> {
+                        drawCircle(color = Color(0x66E040FB), radius = 12f, center = Offset(bx, by))
+                        drawCircle(color = Color(0xFFE040FB), radius = 6.5f, center = Offset(bx, by))
+                        drawCircle(color = Color.White, radius = 3f, center = Offset(bx, by))
+                    }
+                    b.weaponStyle == HeroWeapon.SOLAR_GATLING_BEAM -> {
+                        drawLine(
+                            color = Color(0xFFFF5722),
+                            start = Offset(bx, by - 18f),
+                            end = Offset(bx, by + 14f),
+                            strokeWidth = 7f
+                        )
+                        drawCircle(color = Color(0xFFFFEA00), radius = 4.5f, center = Offset(bx, by - 12f))
+                    }
                     else -> {
                         drawLine(
-                            color = laserColor,
+                            color = skinTrim,
                             start = Offset(bx, by - 20f),
                             end = Offset(bx, by + 16f),
                             strokeWidth = 6f
@@ -263,6 +322,24 @@ fun GameView(
                         )
                     }
                 }
+            }
+
+            // Jagged Chain-Lightning Arcs
+            for (arc in engine.lightningArcs) {
+                val alpha = (arc.life / arc.maxLife).coerceIn(0f, 1f)
+                val x1 = arc.x1 * w + shakeX
+                val y1 = arc.y1 * h + shakeY
+                val x2 = arc.x2 * w + shakeX
+                val y2 = arc.y2 * h + shakeY
+                val mx = (x1 + x2) * 0.5f + (Random.nextFloat() - 0.5f) * 28f
+                val my = (y1 + y2) * 0.5f + (Random.nextFloat() - 0.5f) * 28f
+                val zig = Path().apply {
+                    moveTo(x1, y1)
+                    lineTo(mx, my)
+                    lineTo(x2, y2)
+                }
+                drawPath(zig, color = Color(arc.colorHex).copy(alpha = alpha), style = Stroke(width = 6f))
+                drawPath(zig, color = Color.White.copy(alpha = alpha), style = Stroke(width = 2.5f))
             }
 
             for (eb in engine.enemyBullets) {
@@ -283,17 +360,13 @@ fun GameView(
                 )
             }
 
-            val px = engine.playerX * w + shakeX
-            val py = engine.playerY * h + shakeY
-            val pr = engine.playerRadius * minDim
-
             if (engine.wingmanActiveRemaining > 0f) {
                 drawWingmanDrones(
                     playerCx = px,
                     playerCy = py,
                     shipRadius = pr,
                     animTime = engine.animTime,
-                    trimColor = laserColor
+                    trimColor = skinTrim
                 )
             }
 
@@ -441,21 +514,55 @@ fun GameView(
                 }
             }
 
-            if (hud.wingmanActiveRemaining > 0f || hud.magnetActiveRemaining > 0f) {
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (hud.wingmanActiveRemaining > 0f) {
-                        ActiveBuffBadge(
-                            label = "DRONES ${hud.wingmanActiveRemaining.toInt()}s",
-                            color = EmeraldRescue
-                        )
-                    }
-                    if (hud.magnetActiveRemaining > 0f) {
-                        ActiveBuffBadge(
-                            label = "MAGNET ${hud.magnetActiveRemaining.toInt()}s",
-                            color = Color(0xFFE040FB)
-                        )
-                    }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Live Weapon Switcher Chip
+                val wColor = Color(hud.activeWeapon.accentHex)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(HangarPanel.copy(alpha = 0.9f))
+                        .border(1.2.dp, wColor, RoundedCornerShape(10.dp))
+                        .clickable {
+                            val next = onCycleWeapon()
+                            engine.switchWeapon(next)
+                            hud = engine.hudSnapshot()
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .testTag("switch_weapon_hud_button"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Bolt, contentDescription = null, tint = wColor, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "${hud.activeWeapon.shortLabel} LV${hud.weaponTier} ↻",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = wColor,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (hud.hyperBeamRemaining > 0f) {
+                    ActiveBuffBadge(
+                        label = "HYPER BEAM ${hud.hyperBeamRemaining.toInt()}s",
+                        color = NovaGold
+                    )
+                }
+                if (hud.wingmanActiveRemaining > 0f) {
+                    ActiveBuffBadge(
+                        label = "DRONES ${hud.wingmanActiveRemaining.toInt()}s",
+                        color = EmeraldRescue
+                    )
+                }
+                if (hud.magnetActiveRemaining > 0f) {
+                    ActiveBuffBadge(
+                        label = "MAGNET ${hud.magnetActiveRemaining.toInt()}s",
+                        color = Color(0xFFE040FB)
+                    )
                 }
             }
 
