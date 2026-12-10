@@ -1,0 +1,246 @@
+{
+  "entities": {
+    "PilotProfile": {
+      "title": "PilotProfile",
+      "description": "Authenticated pilot progression, ship upgrade levels, currency, and settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the pilot."
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Display callsign shown on the HUD and leaderboard."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Pilot rank level (1 to 999)."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Total pilot experience points."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Earned gold coins used for ship upgrades."
+        },
+        "diamonds": {
+          "type": "integer",
+          "description": "Earned blue diamonds used for special gear and boosters."
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Highest single-run score achieved."
+        },
+        "shieldLevel": {
+          "type": "integer",
+          "description": "Ship shield upgrade tier (1 to 10)."
+        },
+        "fuelLevel": {
+          "type": "integer",
+          "description": "Ship thruster and fuel capacity tier (1 to 10)."
+        },
+        "weaponLevel": {
+          "type": "integer",
+          "description": "Ship primary plasma cannon tier (1 to 10)."
+        },
+        "overdriveLevel": {
+          "type": "integer",
+          "description": "Special overdrive missile & nova tier (1 to 10)."
+        },
+        "highestMissionUnlocked": {
+          "type": "integer",
+          "description": "Highest campaign mission unlocked (1 to 6)."
+        },
+        "totalRescued": {
+          "type": "integer",
+          "description": "Cumulative astronauts and escape pods rescued."
+        },
+        "totalKills": {
+          "type": "integer",
+          "description": "Cumulative alien enemies destroyed."
+        },
+        "dailyClaimCount": {
+          "type": "integer",
+          "description": "Total daily supply rewards claimed."
+        },
+        "lastDailyClaimMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds of the last daily reward claim."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Whether procedural AudioTrack SFX are enabled."
+        },
+        "hapticsEnabled": {
+          "type": "boolean",
+          "description": "Whether combat vibration haptics are enabled."
+        },
+        "unlockedAchievements": {
+          "type": "array",
+          "description": "List of unlocked achievement identifiers."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "level",
+        "xp",
+        "coins",
+        "diamonds",
+        "bestScore",
+        "shieldLevel",
+        "fuelLevel",
+        "weaponLevel",
+        "overdriveLevel",
+        "highestMissionUnlocked",
+        "totalRescued",
+        "totalKills",
+        "dailyClaimCount",
+        "lastDailyClaimMs",
+        "soundEnabled",
+        "hapticsEnabled",
+        "unlockedAchievements",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FlightRun": {
+      "title": "FlightRun",
+      "description": "Completed mission or endless sortie combat log.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the pilot."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["mission", "endless", "special_event"],
+          "description": "Game mode played."
+        },
+        "missionId": {
+          "type": "integer",
+          "description": "Campaign mission index (0 for endless, 1-6 for missions)."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Final run score."
+        },
+        "waveReached": {
+          "type": "integer",
+          "description": "Highest wave reached in the sortie."
+        },
+        "kills": {
+          "type": "integer",
+          "description": "Enemies destroyed during the sortie."
+        },
+        "rescued": {
+          "type": "integer",
+          "description": "Escape pods rescued during the sortie."
+        },
+        "coinsEarned": {
+          "type": "integer",
+          "description": "Gold coins awarded from the sortie."
+        },
+        "victory": {
+          "type": "boolean",
+          "description": "True if mission boss was defeated."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when run was logged."
+        }
+      },
+      "required": [
+        "userId",
+        "mode",
+        "missionId",
+        "score",
+        "waveReached",
+        "kills",
+        "rescued",
+        "coinsEarned",
+        "victory",
+        "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII pilot score entry for the global leaderboard.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Public pilot callsign."
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Best score achieved by the pilot."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Pilot level."
+        },
+        "totalRescued": {
+          "type": "integer",
+          "description": "Total astronauts rescued."
+        },
+        "publicVisible": {
+          "type": "boolean",
+          "description": "Visibility flag used in aligned list queries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) on update."
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "bestScore",
+        "level",
+        "totalRescued",
+        "publicVisible",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PilotProfile" },
+      "description": "Stores each authenticated pilot's profile, upgrades, currencies, and settings."
+    },
+    "/users/{userId}/runs/{runId}": {
+      "schema": { "$ref": "#/entities/FlightRun" },
+      "description": "Stores each pilot's historical flight sortie results."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Global leaderboard entries keyed by pilot UID."
+    }
+  }
+}

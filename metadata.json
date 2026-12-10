@@ -1,0 +1,6 @@
+{
+  "name": "Sky Rescue",
+  "description": "Sky Rescue: Last Flight — 2D sci-fi space shooter with alien waves, rescue missions, ship upgrades, procedural AudioTrack SFX, and cloud leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
